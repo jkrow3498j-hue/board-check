@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2f5c">
+<title>지정게시대 정비</title>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --navy: #1f2f5c; --navy-2: #2b3f78; --navy-3: #3a4f8c;
+  --blue: #1d5fd6; --blue-bg: #e7efff;
+  --orange: #d96200; --orange-bg: #fff0e2;
+  --green: #18803f; --green-bg: #e3f5e9;
+  --red: #c4302b; --red-bg: #fde9e8;
+  --yellow-bg: #fff6d6; --yellow-line: #e9c44a;
+  --ink: #16191f; --sub: #5b6270; --line: #dfe3ea; --bg: #eef1f5; --card: #fff;
+  --radius: 14px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+
+/* 상단 남색 띠 */
+.hd { background: var(--navy); color: #fff; padding: 14px 0 14px; padding-top: calc(14px + env(safe-area-inset-top)); }
+.hd h1 { margin: 0 0 10px; font-size: 21px; letter-spacing: -0.3px; }
+.datebar { display: flex; gap: 6px; align-items: stretch; }
+.datebar button, .datepick {
+  min-height: 48px; border: 0; border-radius: 12px; background: var(--navy-2); color: #fff;
+}
+.datebar .arrow { width: 48px; font-size: 26px; line-height: 1; }
+.datepick { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 700; }
+.datepick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; border: 0; }
+.datebar .today { padding: 0 14px; font-weight: 700; }
+.datebar .today:disabled { opacity: .45; }
+.period { margin: 10px 0 0; font-size: 16px; color: #dfe6ff; }
+.period b { color: #fff; }
+.period .soon { color: #ffc58a; font-weight: 700; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.stat { background: var(--navy-2); border-radius: 12px; padding: 8px 4px 7px; text-align: center; }
+.stat b { display: block; font-size: 22px; line-height: 1.2; }
+.stat span { font-size: 13px; color: #c9d3f2; }
+.stat.chg b { color: #ffb36b; }
+.stat.done b { color: #7ee2a0; }
+.stat b small { font-size: 14px; font-weight: 600; color: #c9d3f2; }
+.updated { margin: 8px 0 0; font-size: 13px; color: #b9c4e6; }
+.warn {
+  margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--yellow-bg); color: #5a4300;
+  border: 1px solid var(--yellow-line); font-size: 15px;
+}
+.warn b { display: block; font-size: 16px; }
+.warn button { margin-top: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: #5a4300; color: #fff; font-weight: 700; }
+
+/* 카드 공통 */
+.card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-top: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.card h2 { margin: 0 0 8px; font-size: 19px; }
+.card h3 { margin: 0 0 8px; font-size: 17px; }
+.muted { color: var(--sub); }
+.small { font-size: 14px; }
+
+/* 검색 + 관리번호 격자 */
+.search { position: relative; }
+.search input {
+  width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 44px 0 14px; background: #fff; font-size: 17px;
+}
+.search .clear { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: var(--sub); }
+.results { list-style: none; margin: 8px 0 0; padding: 0; }
+.results li button {
+  width: 100%; text-align: left; min-height: 48px; padding: 8px 10px; margin-bottom: 6px;
+  border: 1px solid var(--line); border-radius: 12px; background: #fff;
+}
+.results li b { color: var(--navy); margin-right: 4px; }
+.results li span { display: block; font-size: 14px; color: var(--sub); }
+.grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 10px; }
+.grid button {
+  min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  font-size: 18px; font-weight: 600; color: var(--ink); padding: 0;
+}
+.grid button.done { background: var(--green-bg); border-color: #8fd3a7; color: var(--green); }
+.grid button.cur { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 800; box-shadow: 0 2px 6px rgba(31,47,92,.35); }
+.grid button.cur.done { background: var(--green); border-color: var(--green); color: #fff; }
+.grid button.dim { opacity: .3; }
+
+/* 게시대 한 곳 */
+.bhead { display: flex; gap: 12px; align-items: flex-start; }
+.bno { flex: none; width: 52px; height: 52px; border-radius: 12px; background: var(--navy); color: #fff; font-size: 26px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.btitle { flex: 1; min-width: 0; }
+.btitle h2 { margin: 0; font-size: 19px; line-height: 1.3; word-break: keep-all; }
+.bmeta { margin-top: 4px; font-size: 15px; color: var(--sub); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--blue-bg); color: var(--blue); font-weight: 700; font-size: 14px; }
+.bar { height: 8px; border-radius: 4px; background: #e6e9ef; margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--green); border-radius: 4px; transition: width .2s; }
+
+.faces { list-style: none; margin: 12px 0 0; padding: 0; }
+.face {
+  position: relative; display: flex; gap: 10px; align-items: center;
+  padding: 12px 0 12px 10px; border-top: 1px solid var(--line); cursor: pointer;
+}
+.face:first-child { border-top: 0; }
+.face.chg::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 5px; border-radius: 3px; background: var(--orange); }
+.fnum {
+  flex: none; width: 48px; height: 56px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 800; line-height: 1;
+}
+.fnum small { font-size: 12px; font-weight: 600; margin-top: 3px; }
+.fnum.on { background: var(--blue); color: #fff; }
+.fnum.blank {
+  color: #6b7280; border: 1px solid #c9ced8;
+  background: repeating-linear-gradient(135deg, #f1f3f6 0 6px, #dde1e8 6px 12px);
+}
+.fbody { flex: 1; min-width: 0; }
+.fbody .ad { font-size: 18px; font-weight: 700; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+.fbody .ad.empty { color: var(--sub); font-weight: 600; }
+.fbody .who { font-size: 14px; color: var(--sub); margin-top: 2px; overflow-wrap: anywhere; }
+.next { margin-top: 6px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.next.change { color: var(--orange); font-weight: 700; }
+.next.same { color: #8a909c; }
+.chk {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 70px; min-height: 48px; padding: 0 10px; border-radius: 12px;
+  border: 2px solid var(--navy-3); background: #fff; color: var(--navy); font-weight: 700; font-size: 16px;
+}
+.chk.ok { border-color: var(--green); background: var(--green-bg); color: var(--green); }
+.chk.removed { border-color: var(--orange); background: var(--orange-bg); color: var(--orange); }
+.chk.missing { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+.memo-dot { display: block; font-size: 12px; font-weight: 600; margin-top: 1px; }
+
+.bnav { display: flex; gap: 8px; margin-top: 12px; }
+.bnav button { flex: 1; min-height: 52px; border: 0; border-radius: 12px; background: var(--navy); color: #fff; font-size: 17px; font-weight: 700; }
+.bnav button:disabled { background: #c3c9d6; }
+
+/* 아래에서 올라오는 점검 기록 창 */
+.back { position: fixed; inset: 0; background: rgba(10,14,25,.45); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+.back.show { opacity: 1; pointer-events: auto; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 92vh; overflow-y: auto;
+  background: #fff; border-radius: 18px 18px 0 0; transform: translateY(105%); transition: transform .22s ease-out;
+  padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.sheet.show { transform: translateY(0); }
+.sheet-in { max-width: 560px; margin: 0 auto; }
+.handle { width: 44px; height: 5px; border-radius: 3px; background: #cfd4dd; margin: 4px auto 10px; }
+.sh-head { display: flex; align-items: flex-start; gap: 10px; }
+.sh-head div { flex: 1; }
+.sh-head b { display: block; font-size: 20px; }
+.sh-head span { font-size: 14px; color: var(--sub); }
+.sh-head .x { width: 44px; height: 44px; border: 0; border-radius: 10px; background: #f0f2f5; font-size: 18px; }
+.box { margin-top: 10px; padding: 12px; border-radius: 12px; }
+.box .lbl { margin: 0; font-size: 14px; font-weight: 700; }
+.box .ad { margin: 4px 0 0; font-size: 19px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.box .who { margin: 2px 0 0; font-size: 14px; color: var(--sub); overflow-wrap: anywhere; }
+.box.now { background: var(--blue-bg); }
+.box.now .lbl { color: var(--blue); }
+.box.now.blank { background: #f1f3f6; }
+.box.now.blank .lbl { color: var(--sub); }
+.box.nx { background: #f5f6f8; }
+.box.nx .lbl { color: var(--sub); }
+.box.nx.change { background: var(--orange-bg); }
+.box.nx.change .lbl, .box.nx.change .ad { color: var(--orange); }
+.opts { margin-top: 14px; display: grid; gap: 8px; }
+.opt {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; text-align: left;
+  border: 2px solid var(--line); border-radius: 12px; background: #fff; font-size: 17px; font-weight: 700;
+}
+.opt i { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #aab1be; }
+.opt small { display: block; font-size: 14px; font-weight: 500; color: var(--sub); }
+.opt.sel { border-color: var(--navy); background: #f0f3fb; }
+.opt.sel i { border: 7px solid var(--navy); }
+.opt.ok.sel { border-color: var(--green); background: var(--green-bg); }
+.opt.ok.sel i { border-color: var(--green); }
+.opt.removed.sel { border-color: var(--orange); background: var(--orange-bg); }
+.opt.removed.sel i { border-color: var(--orange); }
+.opt.missing.sel { border-color: var(--red); background: var(--red-bg); }
+.opt.missing.sel i { border-color: var(--red); }
+.sheet textarea {
+  width: 100%; min-height: 76px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; resize: vertical; font-size: 17px;
+}
+.sh-actions { display: flex; gap: 8px; margin-top: 10px; }
+.sh-actions button { min-height: 52px; border-radius: 12px; font-size: 17px; font-weight: 700; }
+.sh-actions .del { flex: 1; border: 1px solid var(--line); background: #fff; color: var(--red); }
+.sh-actions .save { flex: 2; border: 0; background: var(--navy); color: #fff; }
+.sh-actions button:disabled { opacity: .4; }
+
+/* 정비 결과 · 올리기 */
+.report {
+  padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+  font-size: 16px; line-height: 1.55; background: #fafbfc; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--navy); color: #fff; font-size: 17px; font-weight: 700; }
+.btn.full { width: 100%; }
+.btn.light { background: #fff; color: var(--navy); border: 2px solid var(--navy); }
+.filebtn { position: relative; overflow: hidden; width: 100%; margin-top: 8px; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; font-size: 100px; cursor: pointer; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0; font-size: 16px; }
+.kv dt { color: var(--sub); }
+.kv dd { margin: 0; font-weight: 700; }
+.err { margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--red-bg); color: #7a1a16; font-size: 15px; }
+.err b { display: block; font-size: 16px; margin-bottom: 4px; }
+.skips { margin: 6px 0 0; padding-left: 18px; font-size: 14px; color: var(--sub); }
+.ymsel { display: flex; gap: 6px; }
+.ymsel select { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; background: #fff; font-weight: 700; }
+.saved { list-style: none; margin: 0; padding: 0; }
+.saved li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.saved li:first-child { border-top: 0; }
+.saved li div { flex: 1; }
+.saved li span { display: block; font-size: 14px; color: var(--sub); }
+.saved li button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--red); font-weight: 700; }
+.empty-state { text-align: center; padding: 24px 8px; }
+.empty-state p { margin: 0 0 12px; }
+
+/* 아래 탭 */
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; background: #fff; border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabs button { flex: 1; min-height: 60px; border: 0; background: none; font-size: 16px; font-weight: 700; color: var(--sub); }
+.tabs button.on { color: var(--navy); box-shadow: inset 0 3px 0 var(--navy); }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(10px);
+  background: #222a3a; color: #fff; padding: 10px 18px; border-radius: 22px; font-size: 16px; opacity: 0; pointer-events: none; transition: .2s; z-index: 30; white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<header class="hd"><div class="wrap" id="top"></div></header>
+<main class="wrap" id="view"></main>
+<nav class="tabs" id="tabs">
+  <button data-tab="main">정비</button>
+  <button data-tab="report">정비 결과</button>
+  <button data-tab="upload">접수현황 올리기</button>
+</nav>
+<div class="back" id="back"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="점검 기록"></section>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* CORE-START : 날짜·기간 계산과 엑셀 해석 (화면과 무관) */
+const pad = n => String(n).padStart(2, '0');
+const toStr = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const todayStr = () => toStr(new Date());
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return toStr(d); };
+const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5);
+const lastDay = (y, m) => new Date(y, m, 0).getDate();
+const md = s => { const d = toDate(s); return `${d.getMonth() + 1}.${d.getDate()}`; };
+
+// 게시기간: 1기 1~10일, 2기 11~20일, 3기 21일~말일
+const START = [1, 11, 21];
+function mkPeriod(y, m, idx) {
+  const end = idx < 2 ? START[idx] + 9 : lastDay(y, m);
+  const ym = `${y}-${pad(m)}`;
+  return { y, m, idx, ym, start: `${ym}-${pad(START[idx])}`, end: `${ym}-${pad(end)}` };
+}
+function periodOf(s) {
+  const d = toDate(s), day = d.getDate();
+  return mkPeriod(d.getFullYear(), d.getMonth() + 1, day <= 10 ? 0 : day <= 20 ? 1 : 2);
+}
+function nextPeriod(p) {
+  if (p.idx < 2) return mkPeriod(p.y, p.m, p.idx + 1);
+  return p.m === 12 ? mkPeriod(p.y + 1, 1, 0) : mkPeriod(p.y, p.m + 1, 0);
+}
+const periodLabel = p => `${md(p.start)}~${md(p.end)}`;
+
+// 신청자가 없는 면은 빈 셀 또는 "-"로 적혀 있음
+const BLANK_MARKS = ['', '-', '－', '–', '—', 'ㅡ'];
+const clean = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+
+// "신청인/광고사/광고내용" 또는 "신청인/광고내용" → 마지막이 광고내용
+function parseCell(v) {
+  const raw = clean(v);
+  if (BLANK_MARKS.includes(raw)) return null;
+  const parts = raw.split('/').map(s => s.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  const who = parts.slice(0, -1);
+  return { raw: parts.join('/'), ad: parts[parts.length - 1], applicant: who[0] || '', agency: who.slice(1).join(' / ') };
+}
+
+// 병합된 셀(관리번호·위치)의 값을 아래 행에도 채움
+function fillMerges(rows, merges) {
+  for (const m of merges || []) {
+    const v = (rows[m.s.r] || [])[m.s.c];
+    for (let r = m.s.r; r <= m.e.r; r++) {
+      rows[r] = rows[r] || [];
+      for (let c = m.s.c; c <= m.e.c; c++) if (clean(rows[r][c]) === '') rows[r][c] = v;
+    }
+  }
+  return rows;
+}
+
+function ymFromText(t) {
+  const m = /(\d{4})\s*년\s*(\d{1,2})\s*월/.exec(t);
+  return m && +m[2] >= 1 && +m[2] <= 12 ? `${m[1]}-${pad(+m[2])}` : null;
+}
+// 파일 이름의 "261210" → 2026-12-10
+function dateFromFileName(name) {
+  const m = /(\d{2})(\d{2})(\d{2})/.exec(name || '');
+  if (!m) return null;
+  const y = 2000 + +m[1], mo = +m[2], d = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > lastDay(y, mo)) return null;
+  return `${y}-${pad(mo)}-${pad(d)}`;
+}
+
+// 행 배열(엑셀 1행 = rows[0])을 게시대·면 구조로 해석
+function parseRows(rows, fileName) {
+  const title = clean((rows[0] || [])[0]);
+  const subtitle = clean((rows[1] || [])[0]);
+  const fileDate = dateFromFileName(fileName);
+  let ym = null;
+  for (let r = 0; r < Math.min(rows.length, 3) && !ym; r++) ym = ymFromText((rows[r] || []).map(clean).join(' '));
+  if (!ym && fileDate) ym = fileDate.slice(0, 7);
+
+  // 열 제목 행(보통 3행)을 찾고 그 아래부터 데이터
+  let start = 3;
+  for (let r = 0; r < Math.min(rows.length, 10); r++) {
+    const row = (rows[r] || []).map(clean);
+    if (row[2] === '면' || /번호/.test(row[0] || '')) { start = r + 1; break; }
+  }
+
+  const boards = new Map(), skipped = [];
+  let no = null, loc = '';
+  for (let r = start; r < rows.length; r++) {
+    const row = (rows[r] || []).slice(0, 6).map(clean);
+    while (row.length < 6) row.push('');
+    if (row.every(v => v === '')) continue;
+    const skip = reason => skipped.push({ row: r + 1, reason, text: row.filter(Boolean).join(' | ') });
+
+    if (row[0]) {
+      const n = parseInt(row[0], 10);
+      if (!(n > 0)) { no = null; skip('관리번호를 숫자로 읽을 수 없음'); continue; }
+      if (n !== no) { no = n; loc = ''; }
+    }
+    if (row[1]) loc = row[1];
+    if (no == null) { skip('관리번호 없음'); continue; }
+    const face = parseInt(row[2], 10);
+    if (!(face > 0)) { skip('면 번호 없음'); continue; }
+
+    if (!boards.has(no)) boards.set(no, { no, loc, type: '', faces: [] });
+    const b = boards.get(no);
+    if (!b.loc) b.loc = loc;
+    if (b.faces.some(f => f.face === face)) { skip(`${no}번 ${face}면이 두 번 나옴`); continue; }
+    b.faces.push({ face, cells: [row[3], row[4], row[5]].map(parseCell) });
+  }
+
+  const list = [...boards.values()].sort((a, b) => a.no - b.no);
+  for (const b of list) {
+    b.faces.sort((x, y) => x.face - y.face);
+    const t = /^\s*([A-Za-z])\s*[.．]/.exec(b.loc);
+    b.type = t ? t[1].toUpperCase() : '';
+  }
+  return { title, subtitle, ym, fileDate, fileName: fileName || '', boards: list, faceCount: list.reduce((s, b) => s + b.faces.length, 0), skipped };
+}
+
+// SheetJS로 .xls/.xlsx 첫 시트를 읽음 (한글 .xls는 CP949)
+function readWorkbook(buf, fileName) {
+  const wb = XLSX.read(buf, { type: 'array', codepage: 949 });
+  const name = wb.SheetNames.find(n => wb.Sheets[n] && wb.Sheets[n]['!ref']);
+  if (!name) throw new Error('시트에 내용이 없습니다');
+  const ws = wb.Sheets[name];
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  range.s.r = 0; range.s.c = 0;
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false, blankrows: true, range });
+  return parseRows(fillMerges(rows, ws['!merges']), fileName);
+}
+/* CORE-END */
+
+/* ---------- 저장 (이 브라우저의 localStorage에만) ---------- */
+const K_DATA = 'gsd.datasets';      // { "2026-12": 접수현황 }
+const K_UI = 'gsd.ui';
+const kChecks = d => 'gsd.checks.' + d;  // 날짜별 점검 기록 { "1-2": {...} }
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const getChecks = d => store.get(kChecks(d), {});
+function setCheck(d, key, rec) {
+  const c = getChecks(d);
+  if (rec) c[key] = rec; else delete c[key];
+  if (Object.keys(c).length) return store.set(kChecks(d), c);
+  store.del(kChecks(d));
+  return true;
+}
+
+/* ---------- 상태 ---------- */
+const ui = store.get(K_UI, {});
+const state = {
+  date: todayStr(),
+  board: ui.board || 1,
+  tab: ['main', 'report', 'upload'].includes(ui.tab) ? ui.tab : 'main',
+  query: '',
+  pending: null,   // 올리기 전 미리보기
+  upError: null,
+  sheet: null      // 열려 있는 점검 기록 창 { no, face, sel }
+};
+const saveUi = () => store.set(K_UI, { board: state.board, tab: state.tab });
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WD = '일월화수목금토';
+const dateTitle = s => { const d = toDate(s); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. (${WD[d.getDay()]})`; };
+const ymTitle = ym => `${ym.slice(0, 4)}년 ${+ym.slice(5)}월`;
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ---------- 선택한 날짜의 기준 정보 ---------- */
+function ctx() {
+  const datasets = store.get(K_DATA, {});
+  const p = periodOf(state.date), np = nextPeriod(p);
+  const ds = datasets[p.ym] || null;
+  const nds = datasets[np.ym] || null;
+  const chDays = daysBetween(state.date, np.start);
+  return { datasets, p, np, ds, nds, chDays, tomorrow: chDays === 1, checks: getChecks(state.date) };
+}
+
+function faceInfo(c, b, f) {
+  const cur = f.cells[c.p.idx];
+  let next = null, known = true;
+  if (c.np.ym === c.p.ym) next = f.cells[c.np.idx];
+  else if (c.nds) {
+    const nb = c.nds.boards.find(x => x.no === b.no);
+    const nf = nb && nb.faces.find(x => x.face === f.face);
+    next = nf ? nf.cells[0] : null;
+  } else known = false;
+  const changes = known && (cur ? cur.raw : '') !== (next ? next.raw : '');
+  const key = `${b.no}-${f.face}`;
+  return { cur, next, known, changes, key, rec: c.checks[key] };
+}
+
+const STATUS = {
+  filled: [
+    { s: 'ok', label: '정상 게시', sub: '접수한 현수막이 걸려 있음' },
+    { s: 'missing', label: '미게시', sub: '접수했는데 안 걸림' },
+    { s: 'removed', label: '다른 현수막이 걸려 있어 철거', sub: '' }
+  ],
+  blank: [
+    { s: 'ok', label: '현수막 없음 (정상)', sub: '' },
+    { s: 'removed', label: '불법 현수막 철거', sub: '' }
+  ]
+};
+const BADGE = { ok: '✓ 정상', removed: '철거함', missing: '미게시' };
+
+function whoLine(cell) { return [cell.applicant, cell.agency].filter(Boolean).join(' · '); }
+
+/* ---------- 상단 ---------- */
+function renderTop(c) {
+  const { p, np, ds, nds } = c;
+  const when = c.tomorrow ? `내일 ${md(np.start)} 교체` : `${md(np.start)} 교체 (${c.chDays}일 후)`;
+  let total = 0, filled = 0, chg = 0, done = 0, unknownNext = false;
+  if (ds) for (const b of ds.boards) for (const f of b.faces) {
+    const fi = faceInfo(c, b, f);
+    total++;
+    if (fi.cur) filled++;
+    if (fi.changes) chg++;
+    if (!fi.known) unknownNext = true;
+    if (fi.rec) done++;
+  }
+  const dash = '–';
+  let warn = '';
+  if (!ds) {
+    warn = `<div class="warn"><b>${ymTitle(p.ym)} 접수현황이 없습니다</b>새 접수현황을 올려 주세요.<br><button data-go="upload">접수현황 올리기</button></div>`;
+  }
+  $('top').innerHTML = `
+    <h1>지정게시대 정비</h1>
+    <div class="datebar">
+      <button class="arrow" data-day="-1" aria-label="전날">‹</button>
+      <label class="datepick"><span>${dateTitle(state.date)}</span><input type="date" id="dateIn" value="${state.date}" aria-label="날짜 선택"></label>
+      <button class="arrow" data-day="1" aria-label="다음날">›</button>
+      <button class="today" data-today ${state.date === todayStr() ? 'disabled' : ''}>오늘</button>
+    </div>
+    <p class="period">현재 기간 <b>${periodLabel(p)}</b> · <span class="${c.tomorrow ? 'soon' : ''}">${when}</span>${ds && unknownNext ? ` · ${+np.ym.slice(5)}월 접수현황 없음` : ''}</p>
+    <div class="stats">
+      <div class="stat"><b>${ds ? filled : dash}</b><span>접수 면</span></div>
+      <div class="stat"><b>${ds ? total - filled : dash}</b><span>빈칸</span></div>
+      <div class="stat chg"><b>${ds && !unknownNext ? chg : dash}</b><span>${c.tomorrow ? '내일 교체' : md(np.start) + ' 교체'}</span></div>
+      <div class="stat done"><b>${ds ? `${done}<small>/${total}</small>` : dash}</b><span>점검 완료</span></div>
+    </div>
+    ${ds ? `<p class="updated">접수현황 마지막 업데이트: ${ds.updated ? md(ds.updated) : '알 수 없음'}</p>` : ''}
+    ${warn}`;
+}
+
+/* ---------- 정비 탭 ---------- */
+function searchHits(ds, q) {
+  q = q.trim().toLowerCase();
+  if (!q) return null;
+  const hits = [];
+  for (const b of ds.boards) {
+    if (String(b.no) === q) { hits.push({ b, text: b.loc }); continue; }
+    if (b.loc.toLowerCase().includes(q)) { hits.push({ b, text: b.loc }); continue; }
+    let found = null;
+    for (const f of b.faces) {
+      f.cells.forEach((cell, i) => {
+        if (!found && cell && cell.raw.toLowerCase().includes(q)) found = `${f.face}면 ${i + 1}기 · ${cell.ad}${cell.applicant ? ' (' + cell.applicant + ')' : ''}`;
+      });
+      if (found) break;
+    }
+    if (found) hits.push({ b, text: found });
+  }
+  return hits;
+}
+
+function renderMain(c) {
+  const { ds } = c;
+  if (!ds) {
+    const has = Object.keys(c.datasets).length;
+    $('view').innerHTML = `<div class="card empty-state">
+      <p>${has ? `${ymTitle(c.p.ym)} 접수현황이 없어 게시대를 보여 줄 수 없습니다.` : '아직 올린 접수현황이 없습니다.'}</p>
+      <button class="btn" data-go="upload">접수현황 올리기</button></div>`;
+    return;
+  }
+  if (!ds.boards.some(b => b.no === state.board)) state.board = ds.boards[0].no;
+  $('view').innerHTML = `
+    <section class="card">
+      <div class="search">
+        <input id="q" type="search" placeholder="번호·위치·광고·신청인 검색" value="${esc(state.query)}" autocomplete="off">
+        <button class="clear" data-clearq aria-label="검색어 지우기" ${state.query ? '' : 'hidden'}>✕</button>
+      </div>
+      <div id="pick">${pickHtml(c)}</div>
+    </section>
+    ${boardHtml(c, ds.boards.find(b => b.no === state.board))}`;
+}
+
+// 검색 결과 + 관리번호 격자 (검색할 때는 이 부분만 다시 그림)
+function pickHtml(c) {
+  const ds = c.ds;
+  const hits = searchHits(ds, state.query);
+  const hitSet = hits && new Set(hits.map(h => h.b.no));
+
+  const grid = ds.boards.map(b => {
+    const done = b.faces.every(f => c.checks[`${b.no}-${f.face}`]);
+    const cls = [b.no === state.board ? 'cur' : '', done ? 'done' : '', hitSet && !hitSet.has(b.no) && b.no !== state.board ? 'dim' : ''].join(' ');
+    return `<button class="${cls}" data-board="${b.no}" aria-label="${b.no}번${done ? ' 점검 완료' : ''}">${b.no}</button>`;
+  }).join('');
+
+  const results = hits ? (hits.length
+    ? `<ul class="results">${hits.slice(0, 20).map(h => `<li><button data-board="${h.b.no}" data-pick><b>${h.b.no}번</b>${esc(h.b.loc)}<span>${esc(h.text)}</span></button></li>`).join('')}</ul>`
+    : `<p class="muted small" style="margin:8px 0 0">찾는 내용이 없습니다.</p>`) : '';
+
+  return `${results}<div class="grid">${grid}</div>`;
+}
+
+function boardHtml(c, b) {
+  const idx = c.ds.boards.indexOf(b);
+  const prev = c.ds.boards[idx - 1], next = c.ds.boards[idx + 1];
+  const infos = b.faces.map(f => ({ f, ...faceInfo(c, b, f) }));
+  const done = infos.filter(i => i.rec).length;
+  const when = c.tomorrow ? '내일' : `${md(c.np.start)}부터`;
+
+  const rows = infos.map(i => {
+    let main, nextLine;
+    if (i.cur) main = `<div class="ad">${esc(i.cur.ad)}</div>${whoLine(i.cur) ? `<div class="who">${esc(whoLine(i.cur))}</div>` : ''}`;
+    else main = `<div class="ad empty">빈칸 · 걸려 있으면 철거</div>`;
+    if (!i.known) nextLine = `<div class="next same">다음 기간: ${+c.np.ym.slice(5)}월 접수현황 없음</div>`;
+    else if (!i.changes) nextLine = `<div class="next same">${i.cur ? (c.tomorrow ? '내일도 그대로' : `${md(c.np.start)}에도 그대로`) : (c.tomorrow ? '내일도 빈칸' : `${md(c.np.start)}에도 빈칸`)}</div>`;
+    else if (!i.next) nextLine = `<div class="next change">${when} → 빈칸 (철거)</div>`;
+    else nextLine = `<div class="next change">${when} → ${esc(i.next.ad)}</div>`;
+    const r = i.rec;
+    const btn = r ? `<span class="chk ${r.s}">${BADGE[r.s]}${r.memo ? '<span class="memo-dot">메모</span>' : ''}</span>` : `<span class="chk">점검</span>`;
+    return `<li class="face ${i.changes ? 'chg' : ''}" data-face="${i.f.face}" role="button" tabindex="0" aria-label="${i.f.face}면 점검 기록">
+      <div class="fnum ${i.cur ? 'on' : 'blank'}">${i.f.face}<small>면</small></div>
+      <div class="fbody">${main}${nextLine}</div>
+      ${btn}
+    </li>`;
+  }).join('');
+
+  return `<section class="card">
+    <div class="bhead">
+      <div class="bno">${b.no}</div>
+      <div class="btitle">
+        <h2>${esc(b.loc || '(위치 없음)')}</h2>
+        <div class="bmeta">${b.type ? `<span class="tag">${esc(b.type)}형</span>` : ''}<span>${b.faces.length}면</span><span>· 점검 ${done}/${b.faces.length}</span></div>
+        <div class="bar"><i style="width:${b.faces.length ? done / b.faces.length * 100 : 0}%"></i></div>
+      </div>
+    </div>
+    <ul class="faces">${rows}</ul>
+    <div class="bnav">
+      <button data-board="${prev ? prev.no : ''}" ${prev ? '' : 'disabled'}>‹ 이전 번호</button>
+      <button data-board="${next ? next.no : ''}" ${next ? '' : 'disabled'}>다음 번호 ›</button>
+    </div>
+  </section>`;
+}
+
+/* ---------- 점검 기록 창 ---------- */
+function openSheet(face) {
+  const c = ctx();
+  const b = c.ds.boards.find(x => x.no === state.board);
+  const f = b.faces.find(x => x.face === face);
+  const rec = c.checks[`${b.no}-${face}`];
+  state.sheet = { no: b.no, face, sel: rec ? rec.s : null };
+  renderSheet(c, b, f, rec);
+  $('back').classList.add('show');
+  $('sheet').classList.add('show');
+}
+function closeSheet() {
+  state.sheet = null;
+  $('back').classList.remove('show');
+  $('sheet').classList.remove('show');
+}
+function renderSheet(c, b, f, rec) {
+  const i = faceInfo(c, b, f);
+  const opts = i.cur ? STATUS.filled : STATUS.blank;
+  const nextTitle = c.tomorrow ? `내일(${md(c.np.start)})부터 걸릴 현수막` : `${md(c.np.start)}부터 걸릴 현수막`;
+  let nextBody;
+  if (!i.known) nextBody = `<p class="ad" style="font-size:16px">${+c.np.ym.slice(5)}월 접수현황 없음</p>`;
+  else if (!i.changes) nextBody = `<p class="ad" style="font-size:16px">${i.cur ? '지금과 같음 (그대로)' : '빈칸 그대로'}</p>`;
+  else if (!i.next) nextBody = `<p class="ad">빈칸 → 철거</p>`;
+  else nextBody = `<p class="ad">${esc(i.next.ad)}</p>${whoLine(i.next) ? `<p class="who">${esc(whoLine(i.next))}</p>` : ''}`;
+
+  $('sheet').innerHTML = `<div class="sheet-in">
+    <div class="handle"></div>
+    <div class="sh-head">
+      <div><b>${b.no}번 · ${f.face}면</b><span>${esc(b.loc)}</span></div>
+      <button class="x" data-close aria-label="닫기">✕</button>
+    </div>
+    <div class="box now ${i.cur ? '' : 'blank'}">
+      <p class="lbl">지금 걸려 있어야 할 현수막 · 게시기간 ${periodLabel(c.p)}</p>
+      ${i.cur ? `<p class="ad">${esc(i.cur.ad)}</p>${whoLine(i.cur) ? `<p class="who">${esc(whoLine(i.cur))}</p>` : ''}`
+              : `<p class="ad">빈칸 (접수 없음)</p><p class="who">현수막이 걸려 있으면 철거</p>`}
+    </div>
+    <div class="box nx ${i.changes ? 'change' : ''}"><p class="lbl">${nextTitle}</p>${nextBody}</div>
+    <div class="opts">${opts.map(o => `<button class="opt ${o.s} ${state.sheet.sel === o.s ? 'sel' : ''}" data-opt="${o.s}"><i></i><span>${o.label}${o.sub ? `<small>${o.sub}</small>` : ''}</span></button>`).join('')}</div>
+    <textarea id="memo" placeholder="메모 (선택)">${esc(rec ? rec.memo : '')}</textarea>
+    <div class="sh-actions">
+      <button class="del" data-clearrec ${rec ? '' : 'disabled'}>기록 지우기</button>
+      <button class="save" data-save ${state.sheet.sel ? '' : 'disabled'}>저장</button>
+    </div>
+  </div>`;
+}
+function saveSheet() {
+  const s = state.sheet;
+  if (!s || !s.sel) return;
+  const c = ctx();
+  const b = c.ds.boards.find(x => x.no === s.no);
+  const f = b.faces.find(x => x.face === s.face);
+  const i = faceInfo(c, b, f);
+  // 접수현황을 다시 올려도 결과 글이 유지되도록 당시 내용을 함께 저장
+  const rec = { s: s.sel, memo: $('memo').value.trim(), blank: !i.cur, ad: i.cur ? i.cur.ad : '', loc: b.loc, no: b.no, face: f.face, at: new Date().toISOString() };
+  if (!setCheck(state.date, `${b.no}-${f.face}`, rec)) { toast('저장하지 못했습니다 (저장 공간 부족)'); return; }
+  closeSheet();
+  render();
+  toast(`${b.no}번 ${f.face}면 저장`);
+}
+
+/* ---------- 정비 결과 탭 ---------- */
+function reportText(c) {
+  const d = toDate(state.date);
+  const recs = Object.values(c.checks).sort((a, b) => a.no - b.no || a.face - b.face);
+  const head = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. 지정게시대 정비 결과`;
+  if (!recs.length) return `${head}\n점검 기록 없음`;
+  const n = s => recs.filter(r => r.s === s).length;
+  const lines = [head, `점검 ${recs.length}면 — 정상 ${n('ok')}, 철거 ${n('removed')}, 미게시 ${n('missing')}`];
+  if (c.ds) {
+    const total = c.ds.boards.reduce((s, b) => s + b.faces.length, 0);
+    if (total > recs.length) lines.push(`(전체 ${total}면 중 미점검 ${total - recs.length}면)`);
+  }
+  const byBoard = new Map();
+  for (const r of recs) {
+    if (r.s === 'ok' && !r.memo) continue;
+    if (!byBoard.has(r.no)) byBoard.set(r.no, []);
+    byBoard.get(r.no).push(r);
+  }
+  for (const [no, list] of byBoard) {
+    lines.push('', `■ ${no}번 ${list[0].loc}`);
+    for (const r of list) {
+      let t;
+      if (r.s === 'removed') t = r.blank ? '불법 현수막 철거' : `다른 현수막 철거 (접수: ${r.ad})`;
+      else if (r.s === 'missing') t = `미게시 (접수: ${r.ad})`;
+      else t = r.blank ? '현수막 없음' : '정상';
+      lines.push(` - ${r.face}면 ${t}${r.memo ? ' · 메모: ' + r.memo : ''}`);
+    }
+  }
+  return lines.join('\n');
+}
+function renderReport(c) {
+  $('view').innerHTML = `<section class="card">
+    <h2>정비 결과</h2>
+    <p class="muted small" style="margin:0 0 10px">${dateTitle(state.date)} 점검 기록입니다. 날짜는 위에서 바꿀 수 있습니다.</p>
+    <div class="report" id="reportBox">${esc(reportText(c))}</div>
+    <button class="btn full" data-copy style="margin-top:10px">복사</button>
+  </section>`;
+}
+async function copyReport() {
+  const text = $('reportBox').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    // http 주소 등 clipboard API가 막힌 환경용
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  toast('복사했습니다');
+}
+
+/* ---------- 접수현황 올리기 탭 ---------- */
+function renderUpload(c) {
+  const pe = state.pending, err = state.upError;
+  let result = '';
+  if (err) result = `<div class="err"><b>파일을 읽지 못했습니다</b>${esc(err)}</div>`;
+  else if (pe) {
+    const [py, pm] = (pe.ym || c.p.ym).split('-').map(Number);
+    const ys = [py - 1, py, py + 1];
+    const exists = c.datasets[pe.ym];
+    result = `<div style="margin-top:12px">
+      <h3>읽은 결과</h3>
+      <dl class="kv">
+        <dt>파일</dt><dd>${esc(pe.fileName)}</dd>
+        ${pe.subtitle || pe.title ? `<dt>제목</dt><dd>${esc(pe.subtitle || pe.title)}</dd>` : ''}
+        <dt>게시대</dt><dd>${pe.boards.length}곳</dd>
+        <dt>면</dt><dd>${pe.faceCount}면</dd>
+        <dt>못 읽은 줄</dt><dd>${pe.skipped.length ? `${pe.skipped.length}줄` : '없음'}</dd>
+        <dt>업데이트</dt><dd>${pe.fileDate ? md(pe.fileDate) + ' (파일 이름)' : md(todayStr()) + ' (올린 날)'}</dd>
+      </dl>
+      ${pe.skipped.length ? `<ul class="skips">${pe.skipped.map(s => `<li>${s.row}행: ${esc(s.reason)}${s.text ? ' — ' + esc(s.text) : ''}</li>`).join('')}</ul>` : ''}
+      <p style="margin:12px 0 6px;font-weight:700">게시 월 ${pe.ym ? '' : '<span style="color:var(--red)">(파일에서 찾지 못함 — 골라 주세요)</span>'}</p>
+      <div class="ymsel">
+        <select id="upY">${ys.map(y => `<option value="${y}" ${y === py ? 'selected' : ''}>${y}년</option>`).join('')}</select>
+        <select id="upM">${Array.from({ length: 12 }, (_, k) => k + 1).map(m => `<option value="${m}" ${m === pm ? 'selected' : ''}>${m}월</option>`).join('')}</select>
+      </div>
+      ${exists ? `<p class="muted small" id="replaceNote">이미 있는 ${ymTitle(pe.ym)} 접수현황을 이 파일로 바꿉니다. 점검 기록은 그대로 남습니다.</p>` : ''}
+      <button class="btn full" data-commit style="margin-top:12px" ${pe.boards.length ? '' : 'disabled'}>이 접수현황 저장</button>
+    </div>`;
+  }
+  const months = Object.keys(c.datasets).sort().reverse();
+  $('view').innerHTML = `
+    <section class="card">
+      <h2>접수현황 올리기</h2>
+      <p class="muted small" style="margin:0">상업용 게시물 접수현황 엑셀(.xls, .xlsx)을 고르세요. 파일 내용은 이 휴대폰 브라우저에만 저장되고 어디로도 전송되지 않습니다.</p>
+      <label class="btn full filebtn">엑셀 파일 고르기<input type="file" id="fileIn" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      ${result}
+    </section>
+    <section class="card">
+      <h3>저장된 접수현황</h3>
+      ${months.length ? `<ul class="saved">${months.map(ym => {
+        const d = c.datasets[ym];
+        return `<li><div><b>${ymTitle(ym)}</b><span>${d.boards.length}곳 · ${d.faceCount}면 · 업데이트 ${d.updated ? md(d.updated) : '-'}</span></div><button data-delym="${ym}">삭제</button></li>`;
+      }).join('')}</ul>` : '<p class="muted small" style="margin:0">없음</p>'}
+    </section>`;
+}
+function handleFile(file) {
+  state.pending = null; state.upError = null;
+  if (!file) return;
+  if (typeof XLSX === 'undefined') {
+    state.upError = '엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.';
+    render();
+    return;
+  }
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const res = readWorkbook(new Uint8Array(fr.result), file.name);
+      if (!res.boards.length) state.upError = '게시대 정보를 찾지 못했습니다. 상업용 게시물 접수현황 양식(3행 열 제목, 4행부터 데이터)이 맞는지 확인해 주세요.';
+      else state.pending = res;
+    } catch (e) {
+      state.upError = /\.xls$/i.test(file.name)
+        ? '이 .xls 파일은 구조가 손상되어 읽을 수 없습니다. 문서보안(DRM)이 적용된 .xls에서 자주 생깁니다. PC 엑셀에서 열어 "다른 이름으로 저장 → Excel 통합 문서(.xlsx)"로 저장한 뒤 올려 주세요.'
+        : '파일 형식을 읽을 수 없습니다. (' + (e && e.message ? e.message : e) + ')';
+    }
+    render();
+  };
+  fr.onerror = () => { state.upError = '파일을 열지 못했습니다.'; render(); };
+  fr.readAsArrayBuffer(file);
+}
+function commitUpload() {
+  const pe = state.pending;
+  if (!pe) return;
+  const ym = `${$('upY').value}-${pad($('upM').value)}`;
+  const datasets = store.get(K_DATA, {});
+  datasets[ym] = {
+    ym, title: pe.title, subtitle: pe.subtitle, fileName: pe.fileName,
+    updated: pe.fileDate || todayStr(), uploadedAt: new Date().toISOString(),
+    boards: pe.boards, faceCount: pe.faceCount, skipped: pe.skipped.length
+  };
+  if (!store.set(K_DATA, datasets)) { toast('저장하지 못했습니다 (저장 공간 부족)'); return; }
+  state.pending = null;
+  // 올린 달을 바로 볼 수 있게 날짜 이동 (오늘이 그 달이면 오늘)
+  if (periodOf(state.date).ym !== ym) state.date = todayStr().slice(0, 7) === ym ? todayStr() : `${ym}-01`;
+  state.tab = 'main';
+  saveUi();
+  render();
+  toast(`${ymTitle(ym)} 접수현황 저장`);
+}
+
+/* ---------- 그리기 ---------- */
+function render() {
+  const c = ctx();
+  renderTop(c);
+  if (state.tab === 'main') renderMain(c);
+  else if (state.tab === 'report') renderReport(c);
+  else renderUpload(c);
+  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === state.tab);
+}
+
+function setDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return;
+  state.date = s;
+  render();
+}
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, [data-face]');
+  if (!t) return;
+  if (t.closest('#sheet')) return;
+  const d = t.dataset;
+  if (d.tab) { state.tab = d.tab; saveUi(); render(); window.scrollTo(0, 0); }
+  else if (d.go) { state.tab = d.go; saveUi(); render(); window.scrollTo(0, 0); }
+  else if (d.day) setDate(addDays(state.date, +d.day));
+  else if (d.today !== undefined) setDate(todayStr());
+  else if (d.board) {
+    state.board = +d.board;
+    if (d.pick !== undefined) state.query = '';
+    saveUi(); render();
+    const card = document.querySelectorAll('#view .card')[1];
+    if (card && (d.pick !== undefined || t.closest('.bnav'))) card.scrollIntoView({ block: 'start' });
+  }
+  else if (d.face) openSheet(+d.face);
+  else if (d.clearq !== undefined) { state.query = ''; render(); }
+  else if (d.copy !== undefined) copyReport();
+  else if (d.commit !== undefined) commitUpload();
+  else if (d.delym) {
+    if (!confirm(`${ymTitle(d.delym)} 접수현황을 삭제할까요? 점검 기록은 남습니다.`)) return;
+    const ds = store.get(K_DATA, {});
+    delete ds[d.delym];
+    store.set(K_DATA, ds);
+    render();
+  }
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-face]')) { e.preventDefault(); openSheet(+e.target.dataset.face); }
+  if (e.key === 'Escape' && state.sheet) closeSheet();
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'dateIn') setDate(e.target.value);
+  else if (e.target.id === 'fileIn') handleFile(e.target.files[0]);
+  else if (e.target.id === 'upY' || e.target.id === 'upM') {
+    const ym = `${$('upY').value}-${pad($('upM').value)}`;
+    state.pending.ym = ym;
+    render();
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'q') return;
+  state.query = e.target.value;
+  $('pick').innerHTML = pickHtml(ctx());
+  document.querySelector('[data-clearq]').hidden = !state.query;
+});
+$('back').addEventListener('click', closeSheet);
+$('sheet').addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.close !== undefined) closeSheet();
+  else if (t.dataset.opt) {
+    state.sheet.sel = t.dataset.opt;
+    for (const o of $('sheet').querySelectorAll('.opt')) o.classList.toggle('sel', o === t);
+    $('sheet').querySelector('[data-save]').disabled = false;
+  }
+  else if (t.dataset.save !== undefined) saveSheet();
+  else if (t.dataset.clearrec !== undefined) {
+    const s = state.sheet;
+    setCheck(state.date, `${s.no}-${s.face}`, null);
+    closeSheet();
+    render();
+    toast(`${s.no}번 ${s.face}면 기록 지움`);
+  }
+});
+// 자정을 넘겨 켜 둔 경우 다시 볼 때 오늘로
+let lastToday = todayStr();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && todayStr() !== lastToday) {
+    if (state.date === lastToday) state.date = todayStr();
+    lastToday = todayStr();
+    render();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
